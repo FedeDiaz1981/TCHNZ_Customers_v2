@@ -65,7 +65,8 @@ function buildContentSecurityPolicy() {
     "https://www.google.com",
     "https://www.gstatic.com",
     "https://cdn.jsdelivr.net",
-    "https://unpkg.com"
+    "https://unpkg.com",
+    "https://cdn.tailwindcss.com"
   ];
 
   const connectSrc = [

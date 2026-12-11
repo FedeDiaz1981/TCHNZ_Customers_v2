@@ -1,0 +1,41 @@
+---
+import { getCustomerLocale } from "../../../lib/i18n/customers";
+import { getSectionHrefForPath } from "../../../lib/portal/hosts";
+import { moduleRequiresAuth } from "../../../lib/portal/modules";
+
+const supabase = Astro.locals.supabase;
+const portalModule = Astro.locals.portalModule;
+const requiresAuth = moduleRequiresAuth(portalModule);
+
+if (requiresAuth && !supabase) {
+  return Astro.redirect(getSectionHrefForPath(Astro.url, "/login"));
+}
+
+const locale = getCustomerLocale(Astro.url, Astro.cookies);
+const backToAppsHref = getSectionHrefForPath(Astro.url, "/clientes/aplicaciones");
+const appHref = getSectionHrefForPath(
+  Astro.url,
+  "/customers/apps/tt-consolidador-reportes-tiempo/index.html"
+);
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TT Consolidador de Reportes de Tiempo | Technized Clientes</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #f3f7fa; font-family: Inter, system-ui, sans-serif; }
+      .topbar { height: 56px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid rgba(0,0,0,.08); background: #fff; }
+      .back { color: #00205b; text-decoration: none; font-weight: 700; }
+      .frame { display: block; width: 100%; height: calc(100vh - 56px); border: 0; background: #f3f7fa; }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <a class="back" href={backToAppsHref}>← {locale === "en" ? "Back to applications" : "Volver a aplicaciones"}</a>
+    </div>
+    <iframe class="frame" src={appHref} title="TT Consolidador de Reportes de Tiempo"></iframe>
+  </body>
+</html>

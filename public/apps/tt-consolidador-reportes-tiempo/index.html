@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Consolidador Reportes de Tiempos | Biogénesis Bagó</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script> 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace']
+          },
+          colors: {
+            brand: {
+              navy: '#00205B',
+              blue: '#005596',
+              green: '#8CC63F',
+              cyan: '#00AEEF',
+              porcelain: '#F6F9FC'
+            }
+          },
+          boxShadow: {
+            'bento': '0 1px 2px rgba(0, 32, 91, 0.04), 0 8px 24px -4px rgba(0, 32, 91, 0.06)',
+            'bento-hover': '0 4px 12px rgba(0, 85, 150, 0.08), 0 16px 32px -6px rgba(0, 32, 91, 0.10)',
+            'glow-blue': '0 8px 20px -4px rgba(0, 85, 150, 0.35)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       SISTEMA DE DISEÑO: EXECUTIVE BENTO + PRECISION PHARMA (BIOGÉNESIS BAGÓ)
+       ========================================================================== */
+    :root {
+      --bg-canvas: #F3F7FA;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(0, 32, 91, 0.08);
+      --brand-navy: #00205B;
+      --brand-blue: #005596;
+      --brand-cyan: #00AEEF;
+      --brand-green: #8CC63F;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(at 0% 0%, rgba(0, 174, 239, 0.08) 0px, transparent 45%),
+        radial-gradient(at 100% 0%, rgba(140, 198, 63, 0.09) 0px, transparent 40%),
+        radial-gradient(at 50% 100%, rgba(0, 85, 150, 0.04) 0px, transparent 50%);
+      color: #0F172A;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Semáforo de estado dinámico */
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #F59E0B;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.16);
+      transition: all 0.25s ease;
+    }
+    .status-dot.ok {
+      background: #10B981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+    }
+    .status-dot.bad {
+      background: #EF4444;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18);
+    }
+
+    /* Dropzone Hero estilizado sobre el input nativo */
+    .dropzone-wrapper {
+      position: relative;
+      border: 1.5px dashed rgba(0, 85, 150, 0.28);
+      background: linear-gradient(180deg, #F8FBFE 0%, #F0F7FC 100%);
+      border-radius: 16px;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dropzone-wrapper:hover,
+    .dropzone-wrapper:focus-within {
+      border-color: var(--brand-blue);
+      background: linear-gradient(180deg, #F2F9FE 0%, #E6F3FC 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 25px -8px rgba(0, 85, 150, 0.18);
+    }
+    .dropzone-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    /* Tarjetas Bento con elevación sutil */
+    .bento-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      box-shadow: 0 1px 2px rgba(0, 32, 91, 0.04), 0 8px 24px -4px rgba(0, 32, 91, 0.05);
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .metric-bento:hover {
+      transform: translateY(-2px);
+      border-color: rgba(0, 85, 150, 0.22);
+      box-shadow: 0 4px 12px rgba(0, 85, 150, 0.07), 0 16px 32px -6px rgba(0, 32, 91, 0.09);
+    }
+
+    /* Barra de progreso con brillo */
+    .progress-bar-glow {
+      background: linear-gradient(90deg, #005596 0%, #00AEEF 65%, #8CC63F 100%);
+      box-shadow: 0 0 12px rgba(0, 174, 239, 0.45);
+      transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Estados visuales dinámicos para los 4 pasos */
+    .step-card {
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .step-card[data-state="active"] {
+      background: #FFFFFF;
+      border-color: rgba(0, 85, 150, 0.35);
+      box-shadow: 0 4px 12px -2px rgba(0, 85, 150, 0.12);
+    }
+    .step-card[data-state="active"] .step-badge {
+      background: #005596;
+      color: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.2);
+    }
+    .step-card[data-state="active"] .step-title {
+      color: #00205B;
+    }
+    .step-card[data-state="done"] {
+      background: #F0FDF4;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .step-card[data-state="done"] .step-badge {
+      background: #10B981;
+      color: #FFFFFF;
+    }
+    .step-card[data-state="done"] .step-title {
+      color: #065F46;
+    }
+    .step-card[data-state="done"] .step-sub {
+      color: #059669;
+    }
+
+    /* Scrollbar refinado para bitácora */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+
+    /* Popover de ayuda sin JS adicional */
+    .info-trigger:hover .info-popover,
+    .info-trigger:focus-within .info-popover {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    /* Variante portal: misma atmosfera visual que Reconversion Fichadas V2. */
+    body {
+      background: #09070d !important;
+      background-image:
+        radial-gradient(circle at 18% 18%, rgba(255, 140, 26, 0.13), transparent 34%),
+        radial-gradient(circle at 82% 40%, rgba(255, 94, 0, 0.08), transparent 38%),
+        linear-gradient(135deg, #0c0913 0%, #09070d 58%, #050509 100%) !important;
+      color: #f4f1f8 !important;
+    }
+
+    body > div:first-child {
+      background: rgba(12, 9, 19, 0.88) !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .bento-card {
+      background: rgba(23, 17, 29, 0.82) !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+      border-radius: 28px !important;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.2) !important;
+    }
+
+    .text-brand-navy, .text-slate-700, .text-slate-600, .text-slate-500,
+    .text-slate-400, .text-slate-300, .text-slate-200, .text-brand-blue,
+    .text-emerald-600, .text-sky-700, .text-amber-800, .text-emerald-700,
+    .text-rose-700 { color: #aaa1b7 !important; }
+
+    h1, h2, h3, .text-brand-navy, .step-title, #pillText,
+    .text-3xl, .text-4xl { color: #f4f1f8 !important; }
+
+    .text-orange-500, .text-brand-cyan, .text-brand-green { color: #ff8c1a !important; }
+
+    .bg-white, .bg-white\/75, .bg-white\/80, .bg-slate-50, .bg-slate-50\/70,
+    .bg-sky-50\/60, .bg-amber-50\/50, .bg-emerald-50\/60, .bg-rose-50\/60,
+    .bg-slate-100, .bg-sky-50\/90, .bg-emerald-50, .bg-indigo-100\/70,
+    .bg-blue-100\/70, .bg-amber-100\/80, .bg-emerald-100, .bg-rose-100 {
+      background-color: rgba(255, 255, 255, 0.035) !important;
+    }
+
+    .border-slate-200, .border-slate-200\/70, .border-slate-200\/80,
+    .border-slate-200\/90, .border-slate-100, .border-sky-200,
+    .border-amber-200\/70, .border-emerald-200\/80, .border-rose-200\/80 {
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    .dropzone-wrapper {
+      background: rgba(255, 255, 255, 0.035) !important;
+      border-color: rgba(255, 140, 26, 0.38) !important;
+    }
+
+    .step-card[data-state="active"] {
+      background: rgba(255, 140, 26, 0.1) !important;
+      border-color: rgba(255, 140, 26, 0.55) !important;
+    }
+
+    .step-card[data-state="active"] .step-badge,
+    button.bg-brand-blue, .bg-brand-blue {
+      background: #ff8c1a !important;
+      color: #160d08 !important;
+    }
+
+    .step-card[data-state="done"] {
+      background: rgba(16, 185, 129, 0.08) !important;
+    }
+
+    button.bg-brand-blue:hover { background: #ffab3d !important; }
+    button:disabled { background-color: rgba(255, 140, 26, 0.28) !important; color: #aa9eae !important; }
+
+    .progress-bar-glow { background: linear-gradient(90deg, #ff8c1a, #ff5e00) !important; box-shadow: 0 0 14px rgba(255, 140, 26, 0.45) !important; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 140, 26, 0.35); }
+    #log { background: rgba(4, 3, 7, 0.75) !important; color: #c6bacd !important; }
+    .info-popover { background: #201522 !important; }
+  </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-brand-cyan/20 selection:text-brand-navy">
+
+  <!-- Barra institucional superior ultra limpia -->
+  <div class="w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1320px] mx-auto px-5 sm:px-8 h-12 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-navy"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-cyan"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-green"></span>
+        </div>
+        <span class="text-xs font-bold tracking-wider uppercase text-brand-navy">Biogénesis Bagó</span>
+        <span class="hidden sm:inline text-slate-300">|</span>
+        <span class="hidden sm:inline text-xs font-medium text-slate-500">Centro de Operaciones · Time Tracking</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-semibold text-emerald-700">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          Procesamiento 100% local
+        </span>
+        <button id="btnManual" title="Doble clic para abrir la especificación funcional" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-brand-blue hover:bg-slate-100/80 transition">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-brand-blue"></i>
+          <span>Manual</span>
+          <span class="hidden lg:inline text-[10px] font-mono text-slate-400">(2x clic)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor principal -->
+  <main class="max-w-[1320px] w-full mx-auto px-5 sm:px-8 py-6 flex-1 flex flex-col gap-5">
+
+    <!-- Cabecera ejecutiva + Pill de Estado -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-brand-blue/10 text-brand-blue font-mono text-[11px] font-semibold tracking-wide uppercase mb-1.5">
+          Motor V14.2 · Digicard Sync
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Consolidador Reportes de Tiempos
+        </h1>
+        <p class="text-sm text-slate-500 mt-0.5">
+          Auditoría automática de las 4 fuentes horarias y generación de parte diario consolidado con detalle de puesto y supervisión.
+        </p>
+      </div>
+
+      <!-- Indicador de estado en vivo -->
+      <div class="flex items-center gap-3.5 bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-bento self-start md:self-auto min-w-[235px]" aria-live="polite">
+        <span class="status-dot" id="dot"></span>
+        <div>
+          <span class="block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Estado del motor</span>
+          <span id="pillText" class="text-sm font-bold text-brand-navy">Esperando carpeta</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Rail de flujo de 4 etapas -->
+    <nav id="processRail" aria-label="Etapas del proceso" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="step-card flex items-center gap-3 bg-white/75 border border-slate-200/80 rounded-xl px-3.5 py-2.5" data-step="1" data-state="active">
+        <span class="step-badge w-6 h-6 rounded-lg bg-slate-100 text-slate-600 font-mono text-xs font-bold flex items-center justify-center transition-colors">01</span>
+        <div>
+          <span class="step-title block text-xs font-bold text-slate-700">Seleccionar</span>
+          <span class="step-sub block text-[11px] text-slate-400">Carpeta con 4 reportes</span>
+        </div>
+      </div>
+      <div class="step-card flex items-center gap-3 bg-white/75 border border-slate-200/80 rounded-xl px-3.5 py-2.5" data-step="2" data-state="pending">
+        <span class="step-badge w-6 h-6 rounded-lg bg-slate-100 text-slate-600 font-mono text-xs font-bold flex items-center justify-center transition-colors">02</span>
+        <div>
+          <span class="step-title block text-xs font-bold text-slate-700">Validar</span>
+          <span class="step-sub block text-[11px] text-slate-400">Fechas, horas y estructura</span>
+        </div>
+      </div>
+      <div class="step-card flex items-center gap-3 bg-white/75 border border-slate-200/80 rounded-xl px-3.5 py-2.5" data-step="3" data-state="pending">
+        <span class="step-badge w-6 h-6 rounded-lg bg-slate-100 text-slate-600 font-mono text-xs font-bold flex items-center justify-center transition-colors">03</span>
+        <div>
+          <span class="step-title block text-xs font-bold text-slate-700">Consolidar</span>
+          <span class="step-sub block text-[11px] text-slate-400">Cruces y fix nocturno</span>
+        </div>
+      </div>
+      <div class="step-card flex items-center gap-3 bg-white/75 border border-slate-200/80 rounded-xl px-3.5 py-2.5" data-step="4" data-state="pending">
+        <span class="step-badge w-6 h-6 rounded-lg bg-slate-100 text-slate-600 font-mono text-xs font-bold flex items-center justify-center transition-colors">04</span>
+        <div>
+          <span class="step-title block text-xs font-bold text-slate-700">Exportar</span>
+          <span class="step-sub block text-[11px] text-slate-400">Excel con alertas enlazadas</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Grid Principal Bento (Izquierda: Carga | Derecha: Tablero KPI) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- COLUMNA IZQUIERDA: Carga de Fuentes (5 cols) -->
+      <section class="lg:col-span-5 bento-card p-6 flex flex-col justify-between relative overflow-visible" aria-labelledby="control-title">
+        <!-- Acento superior degradado -->
+        <div class="absolute top-0 inset-x-6 h-1 rounded-b-full bg-gradient-to-r from-brand-navy via-brand-blue to-brand-cyan"></div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-brand-blue">Paso 01 · Origen de datos</span>
+              <h2 id="control-title" class="text-lg font-extrabold text-brand-navy">Carga de fuentes</h2>
+            </div>
+
+            <!-- Tooltip informativo limpio -->
+            <div class="relative info-trigger">
+              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-brand-blue/10 text-slate-500 hover:text-brand-blue flex items-center justify-center transition" aria-label="Ayuda sobre la carga">
+                <i data-lucide="help-circle" class="w-4 h-4"></i>
+              </button>
+              <div class="info-popover opacity-0 invisible translate-y-1 transition-all duration-200 absolute right-0 top-10 w-72 p-3.5 rounded-xl bg-brand-navy text-white text-xs leading-relaxed shadow-xl z-40 pointer-events-none">
+                <p class="font-bold text-brand-cyan mb-1">¿Cómo funciona?</p>
+                <p class="text-slate-200 mb-2">Elegí la carpeta con los 4 archivos (.xlsx / .csv). Los archivos <strong>Ejemplo</strong> u ocultos del sistema se omiten automáticamente.</p>
+                <p class="text-slate-300">Si Chrome pide confirmar, pulsá <strong>Subir</strong>. Ningún dato sale de tu computadora.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dropzone Hero -->
+          <div class="dropzone-wrapper p-5 text-center group">
+            <input id="file" class="dropzone-input" type="file" accept=".xlsx,.xlsm,.xls,.csv" webkitdirectory directory multiple />
+            <div class="w-11 h-11 rounded-2xl bg-white shadow-sm border border-brand-blue/15 text-brand-blue mx-auto mb-3 flex items-center justify-center group-hover:scale-105 group-hover:bg-brand-blue group-hover:text-white transition-all duration-200">
+              <i data-lucide="folder-up" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-bold text-brand-navy">Seleccioná la carpeta de reportes</p>
+            <p class="text-xs text-slate-500 mt-1">Hacé clic para explorar · Compatible con XLSX, XLSM, XLS y CSV</p>
+          </div>
+
+          <!-- Feedback dinámico de archivos seleccionados -->
+          <div id="fileInfo" class="hidden mt-3.5 px-3.5 py-2.5 rounded-xl bg-sky-50/90 border border-sky-200 text-xs font-medium text-brand-navy leading-relaxed"></div>
+
+          <!-- Checklist visual de los 4 reportes requeridos -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">4 Reportes requeridos</span>
+              <span class="text-[11px] text-slate-400">Se omiten "Ejemplo*"</span>
+            </div>
+            <ul class="grid grid-cols-2 gap-2" aria-label="Reportes requeridos">
+              <li class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-semibold text-slate-700">
+                <span class="w-2 h-2 rounded-full bg-brand-green shrink-0"></span>
+                <span class="truncate">Tiempo de Empleado</span>
+              </li>
+              <li class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-semibold text-slate-700">
+                <span class="w-2 h-2 rounded-full bg-brand-green shrink-0"></span>
+                <span class="truncate">Colector de Tiempo</span>
+              </li>
+              <li class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-semibold text-slate-700">
+                <span class="w-2 h-2 rounded-full bg-brand-green shrink-0"></span>
+                <span class="truncate">Horario Planificado</span>
+              </li>
+              <li class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-semibold text-slate-700">
+                <span class="w-2 h-2 rounded-full bg-brand-green shrink-0"></span>
+                <span class="truncate">Eventos de Tiempo</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Botonera de Ejecución -->
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <button id="run" disabled class="flex-1 h-11 px-5 rounded-xl bg-brand-blue hover:bg-brand-navy disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none text-white font-bold text-sm shadow-glow-blue transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+              <span>Procesar carpeta</span>
+            </button>
+            <button id="reset" title="Reiniciar sistema" aria-label="Reiniciar sistema" class="w-11 h-11 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-500 flex items-center justify-center transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center mt-2.5">
+            Genera <span class="font-semibold text-slate-600">Consolidado</span>, <span class="font-semibold text-slate-600">Métricas</span> y <span class="font-semibold text-slate-600">Casos con problemas</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- COLUMNA DERECHA: Bento Grid de Métricas (7 cols) -->
+      <section class="lg:col-span-7 bento-card p-6 flex flex-col justify-between relative" aria-labelledby="metrics-title">
+        <div class="absolute top-0 inset-x-6 h-1 rounded-b-full bg-gradient-to-r from-brand-green to-brand-cyan"></div>
+
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+            <div>
+              <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-emerald-600">Paso 02 · Auditoría en tiempo real</span>
+              <h2 id="metrics-title" class="text-lg font-extrabold text-brand-navy">Métricas de validación</h2>
+            </div>
+            <div id="time" class="font-mono text-xs font-semibold text-brand-blue bg-brand-blue/5 px-3 py-1 rounded-lg empty:hidden"></div>
+          </div>
+
+          <!-- Barra de progreso elegante -->
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-5" aria-hidden="true">
+            <div id="barFill" class="h-full w-0 rounded-full progress-bar-glow"></div>
+          </div>
+
+          <!-- Bento Grid 3x2 de KPIs -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            
+            <!-- KPI 1: Filas de entrada -->
+            <article class="metric-bento rounded-2xl p-4 bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">Filas entrada</span>
+                <span class="w-7 h-7 rounded-lg bg-blue-100/70 text-brand-blue flex items-center justify-center">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_in" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-brand-navy tabular-nums mt-3">0</div>
+            </article>
+
+            <!-- KPI 2: Empleados -->
+            <article class="metric-bento rounded-2xl p-4 bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">Empleados</span>
+                <span class="w-7 h-7 rounded-lg bg-indigo-100/70 text-indigo-600 flex items-center justify-center">
+                  <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_emp" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-brand-navy tabular-nums mt-3">0</div>
+            </article>
+
+            <!-- KPI 3: Fix noche -->
+            <article class="metric-bento rounded-2xl p-4 bg-sky-50/60 border border-sky-200/80 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-700">Fix noche</span>
+                <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                  <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_merged" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-sky-600 tabular-nums mt-3">0</div>
+            </article>
+
+            <!-- KPI 4: Total final -->
+            <article class="metric-bento rounded-2xl p-4 bg-amber-50/50 border border-amber-200/70 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800">Total final</span>
+                <span class="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_out" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-brand-navy tabular-nums mt-3">0</div>
+            </article>
+
+            <!-- KPI 5: Registros REGIS -->
+            <article class="metric-bento rounded-2xl p-4 bg-emerald-50/60 border border-emerald-200/80 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Registros</span>
+                <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_ok" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-emerald-600 tabular-nums mt-3">0</div>
+            </article>
+
+            <!-- KPI 6: Alertas -->
+            <article class="metric-bento rounded-2xl p-4 bg-rose-50/60 border border-rose-200/80 flex flex-col justify-between min-h-[124px]">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-rose-700">Alertas</span>
+                <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                  <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <div id="k_errRows" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-rose-600 tabular-nums mt-3">0</div>
+            </article>
+
+          </div>
+        </div>
+
+        <!-- Nota al pie del tablero -->
+        <div class="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Estructura Digicard (14 columnas) · Hipervínculos directos entre Consolidado y Casos con problemas</span>
+          <span class="font-mono">DD/MM/AAAA · HH:MM:SS</span>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Sección Inferior: Bitácora Técnica Estilizada -->
+    <section class="bento-card overflow-hidden" aria-labelledby="log-title">
+      <div class="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-brand-cyan animate-pulse"></span>
+          <h2 id="log-title" class="text-xs font-bold uppercase tracking-wider">Bitácora de auditoría</h2>
+        </div>
+        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">Live Execution Log</span>
+      </div>
+      <pre id="log" class="m-0 p-4 bg-slate-950 text-slate-300 font-mono text-xs leading-relaxed h-36 overflow-y-auto custom-scroll whitespace-pre-wrap"></pre>
+    </section>
+
+  </main>
+
+  <script>if (window.lucide) lucide.createIcons();</script>
+  <script>
+    /* MOTOR DE CONSOLIDACIÓN DE LOS CUATRO REPORTES CON 5 CAMPOS DE TIEMPO DE EMPLEADO */
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const ui = {
+        file: $("file"), fileInfo: $("fileInfo"), run: $("run"), reset: $("reset"), manual: $("btnManual"), log: $("log"),
+        k_in: $("k_in"), k_emp: $("k_emp"), k_merged: $("k_merged"),
+        k_out: $("k_out"), k_ok: $("k_ok"), k_errRows: $("k_errRows"),
+        time: $("time"), dot: $("dot"), pillText: $("pillText"), barFill: $("barFill")
+      };
+      const state = { files: [] };
+      const REPORT_LABELS = {
+        employeeTime: "Tiempo de Empleado",
+        collector: "Colector de Tiempo",
+        schedule: "Horario de Trabajo Planificado",
+        events: "Eventos de Tiempo"
+      };
+
+      function pad(n){ return String(n).padStart(2, "0"); }
+      function ts(){ const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+      function nowStamp(){ const d = new Date(); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear()}_${pad(d.getHours())}-${pad(d.getMinutes())}`; }
+      function setPill(kind, text){ ui.pillText.textContent = text; ui.dot.className = "status-dot" + (kind === "ok" ? " ok" : kind === "bad" ? " bad" : ""); }
+      function setStage(pct){ ui.barFill.style.width = `${Math.max(0, Math.min(100, pct))}%`; }
+      function log(line){ ui.log.textContent += `[${ts()}] ${line}\n`; ui.log.scrollTop = ui.log.scrollHeight; }
+      function normalizeText(v){ return v == null ? "" : String(v).replace(/^\uFEFF/, "").replace(/[\u00A0\u202F\u2009]/g, " ").replace(/\s+/g, " ").trim(); }
+      function superClean(v){
+        return normalizeText(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      }
+      function isBlank(v){ const k = superClean(v); return !k || k === "null" || k === "undefined" || k === "sinhorario"; }
+      function hasCellText(v){
+        const text = normalizeText(v);
+        const k = superClean(text);
+        return Boolean(text) && k !== "null" && k !== "undefined";
+      }
+      function normalizeId(v){
+        if (v == null || v === "") return "";
+        const digits = normalizeText(v).replace(/\D/g, "");
+        if (!digits) return normalizeText(v);
+        return digits.length < 8 ? digits.padStart(8, "0") : digits;
+      }
+      function normalizePlant(v){ return normalizeText(v).replace(/^planta\s+/i, "").toUpperCase(); }
+      function joinName(last, first){ return [normalizeText(last), normalizeText(first)].filter(Boolean).join(" "); }
+
+      function validDateParts(y, m, d){
+        if (![y, m, d].every(Number.isInteger) || y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+        const check = new Date(Date.UTC(y, m - 1, d));
+        if (check.getUTCFullYear() !== y || check.getUTCMonth() + 1 !== m || check.getUTCDate() !== d) return null;
+        return { y, m, d };
+      }
+      function parseDateParts(v){
+        if (v instanceof Date && !isNaN(v)) return validDateParts(v.getFullYear(), v.getMonth() + 1, v.getDate());
+        if (typeof v === "number" && isFinite(v)) {
+          const o = XLSX.SSF.parse_date_code(v);
+          return o ? validDateParts(o.y, o.m, o.d) : null;
+        }
+        const m = normalizeText(v).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);
+        if (!m) return null;
+        return validDateParts(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1]));
+      }
+      function dateKey(p){ return p ? `${p.y}-${pad(p.m)}-${pad(p.d)}` : ""; }
+      function monthKey(p){ return p ? `${p.y}-${pad(p.m)}` : ""; }
+      function dateMs(p){ return p ? Date.UTC(p.y, p.m - 1, p.d) : NaN; }
+      function partsFromMs(ms){ const d = new Date(ms); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
+      function dateCell(p){ return { v: Date.UTC(p.y, p.m - 1, p.d) / 86400000 + 25569, t: "n", z: "dd/mm/yyyy" }; }
+      function timeCell(seconds){ return seconds == null ? "" : { v: seconds / 86400, t: "n", z: "hh:mm:ss" }; }
+      function parseTimeSeconds(v){
+        if (v == null || v === "") return null;
+        if (typeof v === "number" && isFinite(v)) return Math.round(((v % 1) + 1) % 1 * 86400);
+        const s = normalizeText(v).toLowerCase();
+        const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+        if (!m) return null;
+        let hh = Number(m[1]); const mm = Number(m[2]); const ss = m[3] ? Number(m[3]) : 0;
+        if (mm > 59 || ss > 59) return null;
+        const hasAmPm = s.includes("am") || s.includes("pm");
+        if (hasAmPm && (hh < 1 || hh > 12)) return null;
+        if (!hasAmPm && hh > 23) return null;
+        if (s.includes("pm") && hh < 12) hh += 12;
+        if (s.includes("am") && hh === 12) hh = 0;
+        return hh * 3600 + mm * 60 + ss;
+      }
+      function numberValue(v){ const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; }
+
+      function findCol(headers, keys, required = true){
+        const clean = headers.map(superClean);
+        for (const key of keys.map(superClean)) { const idx = clean.indexOf(key); if (idx >= 0) return idx; }
+        for (const key of keys.map(superClean)) { const idx = clean.findIndex(h => h.includes(key)); if (idx >= 0) return idx; }
+        if (required) throw new Error(`No se encontró la columna: ${keys[0]}`);
+        return -1;
+      }
+      function findExactCol(headers, keys, required = true){
+        const clean = headers.map(superClean);
+        for (const key of keys.map(superClean)) { const idx = clean.indexOf(key); if (idx >= 0) return idx; }
+        if (required) throw new Error(`No se encontró la columna exacta: ${keys[0]}`);
+        return -1;
+      }
+      function hasHeader(headers, name){ return headers.map(superClean).includes(superClean(name)); }
+
+      async function readReport(file){
+        const buffer = await file.arrayBuffer();
+        const isCsv = /\.csv$/i.test(file.name);
+        let workbookSource = buffer;
+        let workbookType = "array";
+        let repairedWrappedCsv = false;
+        let repairedEmbeddedCsv = false;
+
+        if (isCsv) {
+          const csvText = new TextDecoder("utf-8").decode(buffer).replace(/^\uFEFF/, "");
+          const lines = csvText.split(/\r?\n/);
+          const firstDataLine = lines.find(line => line.trim());
+          const sample = firstDataLine ? firstDataLine.trim() : "";
+          const isWrappedCsv = sample.startsWith('"') && sample.includes(',""') && sample.endsWith('"""');
+
+          workbookSource = csvText;
+          workbookType = "string";
+
+          if (isWrappedCsv) {
+            workbookSource = lines.map(line => {
+              const trimmed = line.trim();
+              if (!trimmed) return "";
+              if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+                return trimmed.slice(1, -1).replace(/""/g, '"');
+              }
+              return line;
+            }).join("\n");
+            workbookType = "string";
+            repairedWrappedCsv = true;
+          }
+        }
+
+        const workbook = XLSX.read(workbookSource, { type: workbookType, cellDates: false, raw: isCsv });
+        const sheetName = workbook.SheetNames.find(name => !superClean(name).includes("apendice")) || workbook.SheetNames[0];
+        let aoa = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: "", raw: true });
+
+        const firstWorkbookRow = aoa[0] || [];
+        if (firstWorkbookRow.length === 1 && typeof firstWorkbookRow[0] === "string" && firstWorkbookRow[0].includes(",")) {
+          const embeddedCsv = aoa.map(row => String(row[0] ?? "")).join("\n");
+          const expandedWorkbook = XLSX.read(embeddedCsv, { type: "string", cellDates: false, raw: true });
+          const expandedSheetName = expandedWorkbook.SheetNames[0];
+          const expandedAoa = XLSX.utils.sheet_to_json(expandedWorkbook.Sheets[expandedSheetName], { header: 1, defval: "", raw: true });
+          if ((expandedAoa[0] || []).length > 1) {
+            aoa = expandedAoa;
+            repairedEmbeddedCsv = true;
+          }
+        }
+
+        const headers = (aoa[0] || []).map(normalizeText);
+        return {
+          file,
+          sheetName,
+          headers,
+          rows: aoa.slice(1).filter(row => row.some(value => !isBlank(value))),
+          repairedWrappedCsv,
+          repairedEmbeddedCsv
+        };
+      }
+      function recognizeReport(report){
+        const h = report.headers;
+        if (hasHeader(h, "Tipo de Tiempo") && hasHeader(h, "Fecha Inicio") && hasHeader(h, "Fecha Fin")) return "employeeTime";
+        if (hasHeader(h, "Tipo de Colector") && hasHeader(h, "Mes") && hasHeader(h, "Año")) return "collector";
+        if (hasHeader(h, "Horario de Trabajo") && hasHeader(h, "Hora Inicio") && hasHeader(h, "Hora Fin")) return "schedule";
+        if (hasHeader(h, "Tipo de Evento") && (hasHeader(h, "Hora (24Hrs)") || hasHeader(h, "Hora (AM/PM)"))) return "events";
+        return null;
+      }
+      function assertValidTemporalValues(report, reportLabel, columns, parser, valueLabel){
+        const invalid = [];
+        report.rows.forEach((row, rowIndex) => {
+          for (const column of columns.filter(index => index >= 0)) {
+            const value = row[column];
+            if (!isBlank(value) && parser(value) == null) invalid.push(`fila ${rowIndex + 2}: ${normalizeText(value)}`);
+          }
+        });
+        if (invalid.length) {
+          const examples = invalid.slice(0, 3).join("; ");
+          throw new Error(`${reportLabel}: se encontraron ${invalid.length} ${valueLabel}(s) con formato inválido. ${examples}.`);
+        }
+      }
+      function displayDateParts(parts){
+        return parts ? `${pad(parts.d)}/${pad(parts.m)}/${parts.y}` : "sin fechas";
+      }
+      function analyzeSource(report, idColumn, dateColumns){
+        const employeeIds = new Set();
+        let firstDate = null, lastDate = null;
+        for (const row of report.rows) {
+          const id = normalizeId(row[idColumn]);
+          if (id) employeeIds.add(id);
+          for (const column of dateColumns.filter(index => index >= 0)) {
+            const parts = parseDateParts(row[column]);
+            if (!parts) continue;
+            if (!firstDate || dateMs(parts) < dateMs(firstDate)) firstDate = parts;
+            if (!lastDate || dateMs(parts) > dateMs(lastDate)) lastDate = parts;
+          }
+        }
+        return { rows: report.rows.length, employeeIds, firstDate, lastDate };
+      }
+      function categorySummary(rows, column, limit = 4){
+        if (column < 0) return "sin clasificación";
+        const counts = new Map();
+        for (const row of rows) {
+          const label = normalizeText(row[column]);
+          if (label) counts.set(label, (counts.get(label) || 0) + 1);
+        }
+        const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
+        if (!ordered.length) return "sin clasificación";
+        const visible = ordered.slice(0, limit).map(([label, count]) => `${label}: ${count}`);
+        if (ordered.length > limit) visible.push(`otros: ${ordered.slice(limit).reduce((sum, item) => sum + item[1], 0)}`);
+        return visible.join(", ");
+      }
+      function reportFormatLabel(fileName){
+        if (/\.csv$/i.test(fileName)) return "CSV";
+        if (/\.xlsm$/i.test(fileName)) return "Excel XLSM";
+        if (/\.xls$/i.test(fileName)) return "Excel XLS";
+        return "Excel XLSX";
+      }
+      function inputFormatSummary(reports){
+        const formats = new Map();
+        for (const report of reports) {
+          const format = /\.csv$/i.test(report.file.name) ? "CSV" : "Excel";
+          formats.set(format, (formats.get(format) || 0) + 1);
+        }
+        return [...formats.entries()].map(([format, count]) => `${count} archivo(s) ${format}`).join(" + ");
+      }
+      function reportReadMethod(report){
+        if (report.repairedWrappedCsv) return "CSV envuelto normalizado antes de leer la tabla";
+        if (report.repairedEmbeddedCsv) return "Tabla CSV incrustada en una columna y expandida automáticamente";
+        return "Lectura tabular estándar";
+      }
+      function sourceSummaryLine(label, summary, detail){
+        const range = summary.firstDate
+          ? `${displayDateParts(summary.firstDate)} al ${displayDateParts(summary.lastDate)}`
+          : "sin fechas informadas";
+        return `${label}: ${summary.rows} filas | ${summary.employeeIds.size} empleados | fechas ${range}${detail ? ` | ${detail}` : ""}`;
+      }
+      function eventKind(v){
+        const k = superClean(v);
+        if (k.includes("trabajoremoto")) return k.includes("inicio") ? "REMOTE_IN" : k.includes("fin") ? "REMOTE_OUT" : null;
+        if (k.includes("llegada") || k.includes("entrada") || k.includes("inicio")) return "IN";
+        if (k.includes("salida") || k.includes("partida") || k.includes("fin")) return "OUT";
+        return null;
+      }
+      function isValidEvent(v){
+        const k = superClean(v);
+        if (!k) return true;
+        if (k.includes("incorrect") || k.includes("novalid") || k.includes("rechaz")) return false;
+        return k.includes("correct") || k.includes("valid") || k.includes("aprobad");
+      }
+      function isDash(v){ const s = normalizeText(v); return !s || /^[\-–—]+$/.test(s); }
+      function isScheduleOff(row, columns){ return isBlank(row[columns.start]) && isBlank(row[columns.end]); }
+      function displayNovelty(v){
+        const text = normalizeText(v);
+        const k = superClean(text);
+        if (k === "trabajoremoto") return "HOME OFFICE";
+        if (k === "tiempolaboral") return "REGIS";
+        return text || "AUSENTE";
+      }
+
+      function mergeMeta(map, id, next, overwrite = false){
+        if (!id) return;
+        const current = map.get(id) || {
+          sector: "",
+          plant: "",
+          name: "",
+          role: "",
+          workSchedule: "",
+          shiftCentral: "",
+          supervisor: ""
+        };
+        for (const field of ["sector", "plant", "name", "role", "workSchedule", "shiftCentral", "supervisor"]) {
+          const value = normalizeText(next[field]);
+          if (value && (overwrite || !current[field])) {
+            current[field] = field === "plant" ? normalizePlant(value) : value;
+          }
+        }
+        map.set(id, current);
+      }
+
+      /* Obtiene el primer valor no vacío de una lista de filas para una columna dada */
+      function firstDetailValue(rows, colIdx){
+        if (colIdx < 0 || !Array.isArray(rows) || !rows.length) return "";
+        for (const r of rows) {
+          if (hasCellText(r[colIdx])) return normalizeText(r[colIdx]);
+        }
+        return "";
+      }
+
+      async function process(){
+        ui.run.disabled = true; ui.log.textContent = ""; setPill("neutral", "Procesando"); setStage(5);
+        log(`Leyendo ${state.files.length} archivos de la carpeta...`);
+        const loaded = await Promise.all(state.files.map(readReport));
+        setStage(20);
+
+        const reports = {};
+        const unknown = [];
+        for (const report of loaded) {
+          const kind = recognizeReport(report);
+          if (!kind) { unknown.push(report.file.name); continue; }
+          if (reports[kind]) throw new Error(`Hay más de un archivo reconocido como “${REPORT_LABELS[kind]}”.`);
+          reports[kind] = report;
+          log(`${REPORT_LABELS[kind]}: ${report.file.name} (${report.rows.length} filas)`);
+          if (report.repairedWrappedCsv) log(`Ajuste aplicado: se normalizó el formato CSV envuelto de ${report.file.name}.`);
+          if (report.repairedEmbeddedCsv) log(`Ajuste aplicado: se expandió la tabla guardada en una sola columna de ${report.file.name}.`);
+        }
+        const missing = Object.keys(REPORT_LABELS).filter(kind => !reports[kind]);
+        if (missing.length) throw new Error(`Faltan reportes: ${missing.map(kind => REPORT_LABELS[kind]).join(", ")}.`);
+        if (unknown.length) log(`Aviso: se ignoraron ${unknown.length} archivo(s) no reconocidos: ${unknown.join(", ")}`);
+        const possibleCaps = Object.values(reports).filter(report => report.rows.length === 500).map(report => report.file.name);
+        if (possibleCaps.length) log(`Aviso: ${possibleCaps.length} reporte(s) tienen exactamente 500 filas; verificá que la exportación de origen no esté limitada.`);
+        const totalInputRows = Object.values(reports).reduce((sum, report) => sum + report.rows.length, 0);
+        ui.k_in.textContent = totalInputRows;
+
+        const e = reports.events, s = reports.schedule, t = reports.employeeTime, c = reports.collector;
+        const ec = {
+          id: findCol(e.headers, ["ID Usuario"]), name: findCol(e.headers, ["Nombre/s y Apellido/s"], false),
+          sector: findCol(e.headers, ["Disciplina"]), plant: findCol(e.headers, ["Ubicación"]),
+          type: findCol(e.headers, ["Tipo de Evento"]), date: findCol(e.headers, ["Fecha"]),
+          time24: findCol(e.headers, ["Hora (24Hrs)"], false), timeAmPm: findCol(e.headers, ["Hora (AM/PM)"], false),
+          validation: findCol(e.headers, ["Estado de validación"], false), inputType: findCol(e.headers, ["Tipo de Entrada"], false),
+          manualReason: findCol(e.headers, ["Motivo de Evento Manual"], false)
+        };
+        const sc = {
+          id: findCol(s.headers, ["ID de Usuario", "ID Usuario"]), last: findCol(s.headers, ["Apellidos"]), first: findCol(s.headers, ["Nombres"]),
+          sector: findCol(s.headers, ["Disciplina"]), plant: findCol(s.headers, ["Ubicación"]), date: findCol(s.headers, ["Fecha"]),
+          start: findCol(s.headers, ["Hora Inicio"]), end: findCol(s.headers, ["Hora Fin"])
+        };
+        const tc = {
+          id: findCol(t.headers, ["ID de usuario", "ID Usuario"]),
+          last: findCol(t.headers, ["Apellido/s", "Apellidos"]),
+          first: findCol(t.headers, ["Nombre/s", "Nombres"]),
+          sector: findCol(t.headers, ["Disciplina"]),
+          plant: findCol(t.headers, ["Ubicación"]),
+          type: findCol(t.headers, ["Tipo de Tiempo"]),
+          start: findCol(t.headers, ["Fecha Inicio"]),
+          end: findCol(t.headers, ["Fecha Fin"]),
+          role: findExactCol(t.headers, ["Cargo"]),
+          workSchedule: findExactCol(t.headers, ["Horario de trabajo", "Horario de Trabajo"]),
+          shiftCentral: findExactCol(t.headers, ["Turnista - Horario Central", "Turnista Horario Central"]),
+          supervisor: findExactCol(t.headers, ["Supervisor"]),
+          control: findExactCol(t.headers, ["Controlable - No Controlable", "Controlable No Controlable"]),
+          hours: findCol(t.headers, ["Número de horas"], false),
+          days: findCol(t.headers, ["Número de días"], false)
+        };
+        log(`Columnas mapeadas en Tiempo de Empleado: Cargo="${t.headers[tc.role]}", Hor.Trabajo="${t.headers[tc.workSchedule]}", Turnista="${t.headers[tc.shiftCentral]}", Supervisor="${t.headers[tc.supervisor]}", Controlable="${t.headers[tc.control]}".`);
+        const cc = {
+          id: findCol(c.headers, ["ID de usuario", "ID Usuario"]), last: findCol(c.headers, ["Apellidos"]), first: findCol(c.headers, ["Nombres"]),
+          sector: findCol(c.headers, ["Disciplina"]), plant: findCol(c.headers, ["Ubicación"]), type: findCol(c.headers, ["Tipo de Colector"]), date: findCol(c.headers, ["Fecha", "DATE"])
+        };
+
+        assertValidTemporalValues(e, REPORT_LABELS.events, [ec.date], parseDateParts, "fecha");
+        assertValidTemporalValues(s, REPORT_LABELS.schedule, [sc.date], parseDateParts, "fecha");
+        assertValidTemporalValues(t, REPORT_LABELS.employeeTime, [tc.start, tc.end], parseDateParts, "fecha");
+        assertValidTemporalValues(c, REPORT_LABELS.collector, [cc.date], parseDateParts, "fecha");
+        assertValidTemporalValues(e, REPORT_LABELS.events, [ec.time24, ec.timeAmPm], parseTimeSeconds, "hora");
+        assertValidTemporalValues(s, REPORT_LABELS.schedule, [sc.start, sc.end], parseTimeSeconds, "hora");
+        log("Control temporal correcto: fechas DD/MM/AAAA y horas HH:MM:SS preservadas desde los archivos de origen.");
+
+        const sourceAnalysis = {
+          employeeTime: analyzeSource(t, tc.id, [tc.start, tc.end]),
+          collector: analyzeSource(c, cc.id, [cc.date]),
+          schedule: analyzeSource(s, sc.id, [sc.date]),
+          events: analyzeSource(e, ec.id, [ec.date])
+        };
+        const allInputEmployees = new Set();
+        Object.values(sourceAnalysis).forEach(summary => summary.employeeIds.forEach(id => allInputEmployees.add(id)));
+        const scheduledDays = s.rows.filter(row => !isScheduleOff(row, sc)).length;
+        const daysOff = s.rows.length - scheduledDays;
+        const acceptedEvents = e.rows.filter(row => ec.validation < 0 || isValidEvent(row[ec.validation])).length;
+        const rejectedEvents = e.rows.length - acceptedEvents;
+        log("──────── RESUMEN DE DATOS DE ENTRADA ────────");
+        log(`Formato recibido: ${inputFormatSummary(loaded)}.`);
+        log(sourceSummaryLine(REPORT_LABELS.employeeTime, sourceAnalysis.employeeTime, `tipos: ${categorySummary(t.rows, tc.type)}`));
+        log(sourceSummaryLine(REPORT_LABELS.collector, sourceAnalysis.collector, `tipos: ${categorySummary(c.rows, cc.type)}`));
+        log(sourceSummaryLine(REPORT_LABELS.schedule, sourceAnalysis.schedule, `con horario: ${scheduledDays}, francos: ${daysOff}`));
+        log(sourceSummaryLine(REPORT_LABELS.events, sourceAnalysis.events, `aceptados: ${acceptedEvents}, no aceptados: ${rejectedEvents}; tipos: ${categorySummary(e.rows, ec.type)}`));
+        log(`Total de entrada: ${totalInputRows} filas | ${allInputEmployees.size} empleados distintos.`);
+
+        const sourceDates = [];
+        for (const row of e.rows) { const p = parseDateParts(row[ec.date]); if (p) sourceDates.push(p); }
+        for (const row of c.rows) { const p = parseDateParts(row[cc.date]); if (p) sourceDates.push(p); }
+        for (const row of t.rows) {
+          const p1 = parseDateParts(row[tc.start]), p2 = parseDateParts(row[tc.end]);
+          if (p1) sourceDates.push(p1); if (p2) sourceDates.push(p2);
+        }
+        for (const row of s.rows) { const p = parseDateParts(row[sc.date]); if (p) sourceDates.push(p); }
+        if (!sourceDates.length) throw new Error("No se encontraron fechas válidas en los reportes.");
+        const targetStart = sourceDates.reduce((min, p) => dateMs(p) < dateMs(min) ? p : min, sourceDates[0]);
+        const targetEnd = sourceDates.reduce((max, p) => dateMs(p) > dateMs(max) ? p : max, sourceDates[0]);
+        const minMs = dateMs(targetStart), maxMs = dateMs(targetEnd);
+        const startMonth = monthKey(targetStart), endMonth = monthKey(targetEnd);
+        const targetPeriod = startMonth === endMonth ? endMonth : `${startMonth}_a_${endMonth}`;
+        ui.time.textContent = `Período: ${pad(targetStart.d)}/${pad(targetStart.m)}/${targetStart.y} al ${pad(targetEnd.d)}/${pad(targetEnd.m)}/${targetEnd.y}`;
+        log(`Período detectado: ${pad(targetStart.d)}/${pad(targetStart.m)}/${targetStart.y} al ${pad(targetEnd.d)}/${pad(targetEnd.m)}/${targetEnd.y}.`);
+        setStage(35);
+
+        const metadata = new Map();
+        for (const row of e.rows) {
+          mergeMeta(metadata, normalizeId(row[ec.id]), {
+            sector: row[ec.sector],
+            plant: row[ec.plant],
+            name: ec.name >= 0 ? row[ec.name] : ""
+          });
+        }
+        for (const row of t.rows) {
+          mergeMeta(metadata, normalizeId(row[tc.id]), {
+            sector: row[tc.sector],
+            plant: row[tc.plant],
+            name: joinName(row[tc.last], row[tc.first]),
+            role: row[tc.role],
+            workSchedule: row[tc.workSchedule],
+            shiftCentral: row[tc.shiftCentral],
+            supervisor: row[tc.supervisor]
+          }, true);
+        }
+        for (const row of c.rows) {
+          mergeMeta(metadata, normalizeId(row[cc.id]), {
+            sector: row[cc.sector],
+            plant: row[cc.plant],
+            name: joinName(row[cc.last], row[cc.first])
+          }, true);
+        }
+        for (const row of s.rows) {
+          mergeMeta(metadata, normalizeId(row[sc.id]), {
+            sector: row[sc.sector],
+            plant: row[sc.plant],
+            name: joinName(row[sc.last], row[sc.first])
+          }, true);
+        }
+
+        const keys = new Set(), scheduleMap = new Map(), collectorMap = new Map(), timeMap = new Map(), eventMap = new Map();
+        for (const row of s.rows) {
+          const id = normalizeId(row[sc.id]), p = parseDateParts(row[sc.date]);
+          if (!id || !p || dateMs(p) < minMs || dateMs(p) > maxMs) continue;
+          const key = `${id}|${dateKey(p)}`; keys.add(key); scheduleMap.set(key, row);
+        }
+        for (const row of c.rows) {
+          const id = normalizeId(row[cc.id]), p = parseDateParts(row[cc.date]);
+          if (!id || !p || dateMs(p) < minMs || dateMs(p) > maxMs) continue;
+          const key = `${id}|${dateKey(p)}`; keys.add(key); collectorMap.set(key, row);
+        }
+        for (const row of t.rows) {
+          const id = normalizeId(row[tc.id]), start = parseDateParts(row[tc.start]), end = parseDateParts(row[tc.end]);
+          if (!id || !start || !end) continue;
+          const from = Math.max(dateMs(start), minMs), to = Math.min(dateMs(end), maxMs);
+          for (let cursor = from; cursor <= to; cursor += 86400000) {
+            const p = partsFromMs(cursor), key = `${id}|${dateKey(p)}`;
+            keys.add(key); if (!timeMap.has(key)) timeMap.set(key, []); timeMap.get(key).push(row);
+          }
+        }
+
+        let invalidEvents = 0;
+        const invalidEventsByKey = new Map();
+        for (const row of e.rows) {
+          const id = normalizeId(row[ec.id]), p = parseDateParts(row[ec.date]);
+          if (!id || !p || dateMs(p) < minMs || dateMs(p) > maxMs) continue;
+          if (ec.validation >= 0 && !isValidEvent(row[ec.validation])) {
+            invalidEvents++;
+            const key = `${id}|${dateKey(p)}`;
+            if (!invalidEventsByKey.has(key)) invalidEventsByKey.set(key, []);
+            invalidEventsByKey.get(key).push({
+              status: normalizeText(row[ec.validation]),
+              eventType: normalizeText(row[ec.type]),
+              time: normalizeText(ec.time24 >= 0 ? row[ec.time24] : row[ec.timeAmPm])
+            });
+            continue;
+          }
+          const kind = eventKind(row[ec.type]); if (!kind) continue;
+          const seconds = parseTimeSeconds(ec.time24 >= 0 ? row[ec.time24] : row[ec.timeAmPm]); if (seconds == null) continue;
+          const key = `${id}|${dateKey(p)}`; keys.add(key);
+          if (!eventMap.has(key)) eventMap.set(key, { id, p, inSec: null, outSec: null, remoteIn: null, remoteOut: null, manual: false, consumedOut: false });
+          const group = eventMap.get(key);
+          if (kind === "IN" && (group.inSec == null || seconds < group.inSec)) group.inSec = seconds;
+          if (kind === "OUT" && (group.outSec == null || seconds > group.outSec)) group.outSec = seconds;
+          if (kind === "REMOTE_IN" && (group.remoteIn == null || seconds < group.remoteIn)) group.remoteIn = seconds;
+          if (kind === "REMOTE_OUT" && (group.remoteOut == null || seconds > group.remoteOut)) group.remoteOut = seconds;
+          const inputType = ec.inputType >= 0 ? superClean(row[ec.inputType]) : "";
+          const reason = ec.manualReason >= 0 ? row[ec.manualReason] : "";
+          if (inputType.includes("manual") || !isDash(reason)) group.manual = true;
+        }
+
+        let fixCount = 0;
+        const groups = [...eventMap.values()].sort((a, b) => a.id.localeCompare(b.id, "es", { numeric: true }) || dateMs(a.p) - dateMs(b.p));
+        for (let i = 0; i < groups.length - 1; i++) {
+          const current = groups[i], next = groups[i + 1];
+          if (current.id !== next.id || dateMs(next.p) - dateMs(current.p) !== 86400000) continue;
+          if (current.inSec != null && current.outSec == null && next.outSec != null && next.inSec == null) {
+            const duration = (86400 - current.inSec) + next.outSec;
+            if (duration <= 20 * 3600) { current.outSec = next.outSec; next.consumedOut = true; fixCount++; }
+          }
+        }
+        ui.k_merged.textContent = fixCount;
+        if (invalidEvents) log(`Aviso: ${invalidEvents} evento(s) con validación no aceptada fueron descartados.`);
+        if (fixCount) log(`Se aplicaron ${fixCount} correcciones de turno nocturno.`);
+        setStage(70);
+
+        const output = [], problemRows = [], linkedProblemKeys = new Set();
+        let alerts = 0, registrations = 0, withoutSchedule = 0;
+        for (const key of [...keys].sort((a, b) => {
+          const [idA, dateA] = a.split("|"), [idB, dateB] = b.split("|");
+          return idA.localeCompare(idB, "es", { numeric: true }) || dateA.localeCompare(dateB);
+        })) {
+          const [id, isoDate] = key.split("|"), p = parseDateParts(isoDate.split("-").reverse().join("/"));
+          const schedule = scheduleMap.get(key), collector = collectorMap.get(key), details = timeMap.get(key) || [];
+          const event = eventMap.get(key), usableEvent = event && !event.consumedOut ? event : null;
+          if (event?.consumedOut && !schedule && !collector && !details.length) continue;
+          const nonPresence = details.filter(row => superClean(row[tc.control]) !== "presencia").sort((a, b) => numberValue(b[tc.days]) - numberValue(a[tc.days]) || numberValue(b[tc.hours]) - numberValue(a[tc.hours]));
+          const presence = details.find(row => superClean(row[tc.control]) === "presencia");
+          const specific = nonPresence[0] || null;
+          let novelty;
+          if (specific) novelty = displayNovelty(specific[tc.type]);
+          else if (presence) novelty = displayNovelty(presence[tc.type]);
+          else if (usableEvent && (usableEvent.inSec != null || usableEvent.outSec != null)) novelty = usableEvent.manual ? "REGIS MANUAL" : "REGIS";
+          else if (usableEvent && (usableEvent.remoteIn != null || usableEvent.remoteOut != null)) novelty = "HOME OFFICE";
+          else if (schedule && isScheduleOff(schedule, sc)) novelty = "FRANCO";
+          else if (collector || schedule) novelty = "AUSENTE";
+          else novelty = "AUSENTE";
+
+          const fullDayAbsence = novelty !== "HOME OFFICE" && specific && tc.days >= 0 && numberValue(specific[tc.days]) > 0;
+          const hidesPunches = novelty === "FRANCO" || novelty === "AUSENTE" || fullDayAbsence;
+          const expectsPunches = !hidesPunches;
+          const inSec = !expectsPunches || !usableEvent ? null : novelty === "HOME OFFICE" ? usableEvent.remoteIn : usableEvent.inSec;
+          const outSec = !expectsPunches || !usableEvent ? null : novelty === "HOME OFFICE" ? usableEvent.remoteOut : usableEvent.outSec;
+          const meta = metadata.get(id) || { sector: "", plant: "", name: "", role: "", workSchedule: "", shiftCentral: "", supervisor: "" };
+
+          /* Extracción de los 5 campos nuevos exclusivamente desde Tiempo de Empleado */
+          const roleVal = firstDetailValue(details, tc.role) || meta.role;
+          const workScheduleVal = firstDetailValue(details, tc.workSchedule) || meta.workSchedule;
+          const shiftCentralVal = firstDetailValue(details, tc.shiftCentral) || meta.shiftCentral;
+          const supervisorVal = firstDetailValue(details, tc.supervisor) || meta.supervisor;
+          const controlableVal = firstDetailValue(details, tc.control);
+
+          const alertReasons = [];
+          if (!schedule) { withoutSchedule++; alertReasons.push("No se encontró horario planificado para el empleado y la fecha."); }
+          const missingMeta = [
+            !meta.sector ? "Sector" : "",
+            !meta.plant ? "Planta" : "",
+            !meta.name ? "NomEmpleado" : "",
+            !roleVal ? "Cargo" : "",
+            !workScheduleVal ? "Hor.Trabajo" : "",
+            !shiftCentralVal ? "Tunista-H.Central" : "",
+            !supervisorVal ? "Supervisor" : "",
+            (details.length > 0 && !controlableVal) ? "Controlable o No" : ""
+          ].filter(Boolean);
+          if (missingMeta.length) alertReasons.push(`Faltan datos de identificación/puesto: ${missingMeta.join(", ")}.`);
+          if (expectsPunches && (inSec == null || outSec == null)) {
+            const missingPunches = [inSec == null ? "ENTRADA" : "", outSec == null ? "SALIDA" : ""].filter(Boolean);
+            alertReasons.push(`Faltan fichadas válidas: ${missingPunches.join(" y ")}.`);
+          }
+          const invalidForKey = invalidEventsByKey.get(key) || [];
+          if (invalidForKey.length) alertReasons.push(`Se descartaron ${invalidForKey.length} evento(s) por Estado de validación no aceptado.`);
+          const outputRowNumber = output.length + 2;
+          let alertCell = "";
+          if (alertReasons.length) {
+            alerts++;
+            linkedProblemKeys.add(key);
+            const problemRowNumber = problemRows.length + 2;
+            const observed = invalidForKey.map(item => `${item.eventType || "Evento"} ${item.time || "sin hora"} [${item.status || "sin estado"}]`).join(" | ");
+            problemRows.push([
+              { v: `Consolidado fila ${outputRowNumber}`, t: "s", l: { Target: `#Consolidado!A${outputRowNumber}`, Tooltip: "Volver a la fila de origen" }, s: { font: { color: { rgb: "0563C1" }, underline: true } } },
+              "Revisión requerida",
+              alertReasons.join(" | "),
+              dateCell(p), meta.name, { v: id, t: "s" }, novelty, "Consolidación", observed
+            ]);
+            alertCell = {
+              v: "Alerta", t: "s",
+              l: { Target: `#'Casos con problemas'!A${problemRowNumber}`, Tooltip: "Abrir explicación de la alerta" },
+              s: { font: { bold: true, color: { rgb: "FF0000" }, underline: true }, fill: { fgColor: { rgb: "FCE8E6" } }, alignment: { horizontal: "center" } }
+            };
+          }
+          if (novelty.startsWith("REGIS")) registrations++;
+          output.push([
+            meta.sector,
+            meta.plant,
+            novelty,
+            dateCell(p),
+            meta.name,
+            { v: id, t: "s" },
+            timeCell(inSec),
+            timeCell(outSec),
+            alertCell,
+            roleVal,
+            workScheduleVal,
+            shiftCentralVal,
+            supervisorVal,
+            controlableVal
+          ]);
+        }
+        if (withoutSchedule) log(`Aviso: ${withoutSchedule} fila(s) de actividad no tenían horario planificado; se incluyeron con los datos disponibles.`);
+
+        for (const [key, invalidForKey] of invalidEventsByKey) {
+          if (linkedProblemKeys.has(key)) continue;
+          const [id, isoDate] = key.split("|"), p = parseDateParts(isoDate.split("-").reverse().join("/"));
+          const meta = metadata.get(id) || { sector: "", plant: "", name: "" };
+          problemRows.push([
+            "Sin fila vinculada", "Evento inválido",
+            `Se descartaron ${invalidForKey.length} evento(s) porque el Estado de validación no fue aceptado.`,
+            dateCell(p), meta.name, { v: id, t: "s" }, "", "Eventos de Tiempo",
+            invalidForKey.map(item => `${item.eventType || "Evento"} ${item.time || "sin hora"} [${item.status || "sin estado"}]`).join(" | ")
+          ]);
+        }
+        const outputEmployees = new Set(output.map(row => row[5].v)).size;
+
+        const palette = {
+          navy: "00205B", navy2: "0B3558", cyan: "35D4FF", ink: "24364B",
+          line: "D5E0E9", stripe: "F3F7FA", white: "FFFFFF", red: "C62828",
+          redSoft: "FDECEC", green: "176B50", greenSoft: "E7F4EE",
+          blue: "005596", blueSoft: "E7F2FA", gray: "5E6B78", graySoft: "EEF1F4",
+          amber: "9A5B00", amberSoft: "FFF3D6", purple: "6941C6", purpleSoft: "F0EAFE"
+        };
+        const borderBottom = { bottom: { style: "thin", color: { rgb: palette.line } } };
+        const headerStyle = {
+          font: { name: "Aptos", sz: 10, bold: true, color: { rgb: palette.white } },
+          fill: { patternType: "solid", fgColor: { rgb: palette.navy } },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: { bottom: { style: "medium", color: { rgb: palette.cyan } } }
+        };
+        const getCell = (sheet, row, col) => {
+          const address = XLSX.utils.encode_cell({ r: row, c: col });
+          if (!sheet[address]) sheet[address] = { v: "", t: "s" };
+          return sheet[address];
+        };
+        const baseCellStyle = (row, col, wrap = false) => ({
+          font: { name: "Aptos", sz: 10, color: { rgb: palette.ink } },
+          fill: { patternType: "solid", fgColor: { rgb: row % 2 === 0 ? palette.stripe : palette.white } },
+          alignment: { horizontal: [3, 5, 6, 7, 8, 11, 13].includes(col) ? "center" : "left", vertical: "center", wrapText: wrap },
+          border: borderBottom
+        });
+        const noveltyStyle = (value) => {
+          const key = superClean(value);
+          if (key.startsWith("regis")) return { fill: palette.greenSoft, font: palette.green };
+          if (key === "homeoffice") return { fill: palette.blueSoft, font: palette.blue };
+          if (key === "franco") return { fill: palette.graySoft, font: palette.gray };
+          if (key === "ausente") return { fill: palette.redSoft, font: palette.red };
+          return { fill: palette.purpleSoft, font: palette.purple };
+        };
+
+        const outHeaders = [
+          "Sector",
+          "Planta",
+          "Novedad",
+          "Fecha",
+          "NomEmpleado",
+          "Legajo",
+          "ENTRADA",
+          "SALIDA",
+          "Control",
+          "Cargo",
+          "Hor.Trabajo",
+          "Tunista-H.Central",
+          "Supervisor",
+          "Controlable o No"
+        ];
+        const outData = [outHeaders, ...output];
+        const worksheet = XLSX.utils.aoa_to_sheet(outData, { cellDates: true });
+        for (let col = 0; col < outHeaders.length; col++) {
+          worksheet[XLSX.utils.encode_cell({ r: 0, c: col })].s = headerStyle;
+        }
+        for (let row = 1; row < outData.length; row++) {
+          for (let col = 0; col < outHeaders.length; col++) {
+            getCell(worksheet, row, col).s = baseCellStyle(row, col, [0, 2, 4, 9, 10, 12].includes(col));
+          }
+          const noveltyCell = getCell(worksheet, row, 2), status = noveltyStyle(noveltyCell.v);
+          noveltyCell.s = {
+            ...baseCellStyle(row, 2, true),
+            font: { name: "Aptos", sz: 10, bold: true, color: { rgb: status.font } },
+            fill: { patternType: "solid", fgColor: { rgb: status.fill } }
+          };
+          const controlCell = getCell(worksheet, row, 8);
+          if (controlCell.v === "Alerta") controlCell.s = {
+            ...baseCellStyle(row, 8),
+            font: { name: "Aptos", sz: 10, bold: true, color: { rgb: palette.red }, underline: true },
+            fill: { patternType: "solid", fgColor: { rgb: palette.redSoft } },
+            alignment: { horizontal: "center", vertical: "center" },
+            border: { bottom: { style: "thin", color: { rgb: "E9A8A8" } } }
+          };
+        }
+        worksheet["!autofilter"] = { ref: `A1:N${outData.length}` };
+        worksheet["!cols"] = [
+          { wch: 26 }, { wch: 16 }, { wch: 28 }, { wch: 12 }, { wch: 30 },
+          { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 30 },
+          { wch: 24 }, { wch: 20 }, { wch: 28 }, { wch: 20 }
+        ];
+        worksheet["!rows"] = [{ hpt: 30 }, ...Array.from({ length: output.length }, () => ({ hpt: 22 }))];
+        worksheet["!margins"] = { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+        const problemHeader = ["Caso", "Tipo de alerta", "Detalle", "Fecha", "NomEmpleado", "Legajo", "Novedad", "Origen", "Valor observado"];
+        const problemData = [problemHeader, ...(problemRows.length ? problemRows : [["Sin alertas", "", "No se detectaron casos con problemas en esta ejecución.", "", "", "", "", "", ""]])];
+        const problemSheet = XLSX.utils.aoa_to_sheet(problemData, { cellDates: true });
+        const problemHeaderStyle = {
+          ...headerStyle,
+          fill: { patternType: "solid", fgColor: { rgb: palette.navy2 } },
+          border: { bottom: { style: "medium", color: { rgb: palette.red } } }
+        };
+        for (let col = 0; col < problemHeader.length; col++) problemSheet[XLSX.utils.encode_cell({ r: 0, c: col })].s = problemHeaderStyle;
+        for (let row = 1; row < problemData.length; row++) {
+          for (let col = 0; col < problemHeader.length; col++) {
+            const cell = getCell(problemSheet, row, col);
+            cell.s = {
+              ...baseCellStyle(row, col, col === 2 || col === 8),
+              alignment: { horizontal: [3, 5].includes(col) ? "center" : "left", vertical: col === 2 || col === 8 ? "top" : "center", wrapText: col === 2 || col === 8 }
+            };
+          }
+          const caseCell = getCell(problemSheet, row, 0);
+          if (caseCell.l) caseCell.s = { ...baseCellStyle(row, 0), font: { name: "Aptos", sz: 10, bold: true, color: { rgb: "0563C1" }, underline: true } };
+          const typeCell = getCell(problemSheet, row, 1);
+          typeCell.s = {
+            ...baseCellStyle(row, 1),
+            font: { name: "Aptos", sz: 10, bold: true, color: { rgb: problemRows.length ? palette.red : palette.green } },
+            fill: { patternType: "solid", fgColor: { rgb: problemRows.length ? palette.redSoft : palette.greenSoft } }
+          };
+        }
+        problemSheet["!autofilter"] = { ref: `A1:I${problemData.length}` };
+        problemSheet["!cols"] = [{ wch: 18 }, { wch: 21 }, { wch: 62 }, { wch: 12 }, { wch: 30 }, { wch: 14 }, { wch: 26 }, { wch: 21 }, { wch: 48 }];
+        problemSheet["!rows"] = [{ hpt: 30 }, ...Array.from({ length: problemData.length - 1 }, () => ({ hpt: 36 }))];
+        problemSheet["!margins"] = { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+        const sourceMetricRows = [
+          [REPORT_LABELS.employeeTime, t.file.name, reportFormatLabel(t.file.name), t.sheetName, sourceAnalysis.employeeTime.rows, sourceAnalysis.employeeTime.employeeIds.size, sourceAnalysis.employeeTime.firstDate ? dateCell(sourceAnalysis.employeeTime.firstDate) : "", sourceAnalysis.employeeTime.lastDate ? dateCell(sourceAnalysis.employeeTime.lastDate) : "", reportReadMethod(t), `Tipos: ${categorySummary(t.rows, tc.type)}`],
+          [REPORT_LABELS.collector, c.file.name, reportFormatLabel(c.file.name), c.sheetName, sourceAnalysis.collector.rows, sourceAnalysis.collector.employeeIds.size, sourceAnalysis.collector.firstDate ? dateCell(sourceAnalysis.collector.firstDate) : "", sourceAnalysis.collector.lastDate ? dateCell(sourceAnalysis.collector.lastDate) : "", reportReadMethod(c), `Tipos: ${categorySummary(c.rows, cc.type)}`],
+          [REPORT_LABELS.schedule, s.file.name, reportFormatLabel(s.file.name), s.sheetName, sourceAnalysis.schedule.rows, sourceAnalysis.schedule.employeeIds.size, sourceAnalysis.schedule.firstDate ? dateCell(sourceAnalysis.schedule.firstDate) : "", sourceAnalysis.schedule.lastDate ? dateCell(sourceAnalysis.schedule.lastDate) : "", reportReadMethod(s), `Con horario: ${scheduledDays}. Francos: ${daysOff}.`],
+          [REPORT_LABELS.events, e.file.name, reportFormatLabel(e.file.name), e.sheetName, sourceAnalysis.events.rows, sourceAnalysis.events.employeeIds.size, sourceAnalysis.events.firstDate ? dateCell(sourceAnalysis.events.firstDate) : "", sourceAnalysis.events.lastDate ? dateCell(sourceAnalysis.events.lastDate) : "", reportReadMethod(e), `Aceptados: ${acceptedEvents}. No aceptados: ${rejectedEvents}. Tipos: ${categorySummary(e.rows, ec.type)}`]
+        ];
+        const metricsData = [
+          ["Métricas de lectura y consolidación"],
+          [`Período consolidado: ${displayDateParts(targetStart)} al ${displayDateParts(targetEnd)}`],
+          [`Archivos procesados: ${inputFormatSummary(loaded)}`],
+          [],
+          ["Lectura de archivos de entrada"],
+          ["Reporte", "Archivo", "Formato", "Hoja leída", "Filas", "Empleados", "Desde", "Hasta", "Método de lectura", "Resumen del contenido"],
+          ...sourceMetricRows,
+          [],
+          ["Resultado de la consolidación"],
+          ["Métrica", "Valor", "Descripción"],
+          ["Fecha inicial", dateCell(targetStart), "Primera fecha válida encontrada en los cuatro reportes."],
+          ["Fecha final", dateCell(targetEnd), "Última fecha válida encontrada en los cuatro reportes."],
+          ["Filas de entrada", totalInputRows, "Suma de las filas útiles leídas en los cuatro archivos."],
+          ["Empleados de entrada", allInputEmployees.size, "Legajos distintos encontrados en las fuentes."],
+          ["Filas consolidadas", output.length, "Registros incluidos en la hoja Consolidado."],
+          ["Empleados consolidados", outputEmployees, "Legajos distintos incluidos en la salida."],
+          ["Registros REGIS", registrations, "Filas cuya novedad comienza con REGIS."],
+          ["Filas con Alerta", alerts, "Filas de Consolidado que requieren revisión."],
+          ["Casos detallados", problemRows.length, "Casos explicados en la hoja Casos con problemas."],
+          ["Sin horario planificado", withoutSchedule, "Filas sin coincidencia en Horario de Trabajo Planificado."],
+          ["Eventos no aceptados", invalidEvents, "Eventos descartados por su estado de validación."],
+          ["Correcciones de turno nocturno", fixCount, "Salidas del día siguiente asociadas al turno anterior."]
+        ];
+        const metricsSheet = XLSX.utils.aoa_to_sheet(metricsData, { cellDates: true });
+        metricsSheet["!merges"] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+          { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } },
+          { s: { r: 4, c: 0 }, e: { r: 4, c: 9 } },
+          { s: { r: 11, c: 0 }, e: { r: 11, c: 9 } }
+        ];
+        getCell(metricsSheet, 0, 0).s = {
+          font: { name: "Aptos Display", sz: 18, bold: true, color: { rgb: palette.white } },
+          fill: { patternType: "solid", fgColor: { rgb: palette.navy } },
+          alignment: { horizontal: "left", vertical: "center" }
+        };
+        for (const row of [1, 2]) getCell(metricsSheet, row, 0).s = {
+          font: { name: "Aptos", sz: 11, bold: row === 1, color: { rgb: palette.navy2 } },
+          fill: { patternType: "solid", fgColor: { rgb: palette.blueSoft } },
+          alignment: { horizontal: "left", vertical: "center" }
+        };
+        for (const row of [4, 11]) getCell(metricsSheet, row, 0).s = {
+          font: { name: "Aptos", sz: 11, bold: true, color: { rgb: palette.white } },
+          fill: { patternType: "solid", fgColor: { rgb: palette.navy2 } },
+          alignment: { horizontal: "left", vertical: "center" },
+          border: { bottom: { style: "medium", color: { rgb: palette.cyan } } }
+        };
+        for (let col = 0; col < 10; col++) getCell(metricsSheet, 5, col).s = headerStyle;
+        for (let row = 6; row <= 9; row++) {
+          for (let col = 0; col < 10; col++) {
+            getCell(metricsSheet, row, col).s = {
+              ...baseCellStyle(row, col, col === 1 || col === 8 || col === 9),
+              alignment: { horizontal: [2, 3, 4, 5, 6, 7].includes(col) ? "center" : "left", vertical: "top", wrapText: col === 1 || col === 8 || col === 9 }
+            };
+          }
+        }
+        for (let col = 0; col < 3; col++) getCell(metricsSheet, 12, col).s = headerStyle;
+        for (let row = 13; row < metricsData.length; row++) {
+          for (let col = 0; col < 3; col++) getCell(metricsSheet, row, col).s = {
+            ...baseCellStyle(row, col, col === 2),
+            alignment: { horizontal: col === 1 ? "center" : "left", vertical: "center", wrapText: col === 2 }
+          };
+          const valueCell = getCell(metricsSheet, row, 1);
+          const isWarningMetric = row >= 20 && row <= 23 && typeof valueCell.v === "number" && valueCell.v > 0;
+          valueCell.s = {
+            ...valueCell.s,
+            font: { name: "Aptos", sz: 11, bold: true, color: { rgb: isWarningMetric ? palette.red : palette.navy } },
+            fill: { patternType: "solid", fgColor: { rgb: isWarningMetric ? palette.redSoft : palette.blueSoft } }
+          };
+        }
+        metricsSheet["!autofilter"] = { ref: "A6:J10" };
+        metricsSheet["!cols"] = [{ wch: 31 }, { wch: 43 }, { wch: 14 }, { wch: 20 }, { wch: 11 }, { wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 42 }, { wch: 64 }];
+        metricsSheet["!rows"] = [{ hpt: 36 }, { hpt: 24 }, { hpt: 22 }, { hpt: 9 }, { hpt: 25 }, { hpt: 31 }, { hpt: 42 }, { hpt: 42 }, { hpt: 42 }, { hpt: 52 }, { hpt: 9 }, { hpt: 25 }, { hpt: 30 }, ...Array.from({ length: metricsData.length - 13 }, () => ({ hpt: 24 }))];
+        metricsSheet["!margins"] = { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+        const workbook = XLSX.utils.book_new();
+        workbook.Props = {
+          Title: "Consolidado de Reportes de Tiempos",
+          Subject: `Consolidación del ${displayDateParts(targetStart)} al ${displayDateParts(targetEnd)}`,
+          Author: "Biogénesis Bagó",
+          Company: "Biogénesis Bagó",
+          Comments: "Generado por Consolidador Reportes de Tiempos"
+        };
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Consolidado");
+        XLSX.utils.book_append_sheet(workbook, metricsSheet, "Métricas");
+        XLSX.utils.book_append_sheet(workbook, problemSheet, "Casos con problemas");
+
+        ui.k_emp.textContent = outputEmployees;
+        ui.k_out.textContent = output.length;
+        ui.k_ok.textContent = registrations;
+        ui.k_errRows.textContent = problemRows.length;
+        setStage(92);
+        const outputName = `Parte_Diario_Digicard_${targetPeriod}_${nowStamp()}.xlsx`;
+        XLSX.writeFile(workbook, outputName, { compression: true, cellDates: true });
+        setStage(100); setPill("ok", "Terminado");
+        log("──────── RESUMEN DE LA CONSOLIDACIÓN ────────");
+        log(`Período procesado: ${displayDateParts(targetStart)} al ${displayDateParts(targetEnd)}.`);
+        log(`Salida: ${output.length} filas | ${outputEmployees} empleados | ${registrations} registros REGIS.`);
+        log(`Control: ${alerts} fila(s) con Alerta | ${problemRows.length} caso(s) detallado(s) | ${withoutSchedule} fila(s) sin horario planificado.`);
+        log(`Archivo Excel generado: ${outputName}`);
+        log("La columna Control de Consolidado enlaza con la explicación correspondiente en Casos con problemas.");
+        ui.run.disabled = false;
+      }
+
+      ui.file.addEventListener("click", () => {
+        ui.fileInfo.classList.remove("hidden");
+        ui.fileInfo.innerHTML = "Seleccioná la carpeta y, en la confirmación de Chrome, pulsá <strong>Subir</strong>. Los archivos no se envían a Internet.";
+        setPill("neutral", "Confirmar en Chrome");
+        log("Selector abierto. Después de elegir la carpeta, pulse Subir en la confirmación de Chrome.");
+      });
+      ui.file.addEventListener("cancel", () => {
+        if (!state.files.length) {
+          ui.fileInfo.classList.remove("hidden");
+          ui.fileInfo.textContent = "Selección cancelada. Volvé a elegir la carpeta y confirmá con Subir.";
+          setPill("bad", "Selección cancelada");
+          log("La selección se canceló; no se recibió ningún archivo.");
+        }
+      });
+      ui.file.addEventListener("change", () => {
+        const allFiles = [...ui.file.files];
+        const isSystemOrHidden = (name) => {
+          const lower = name.toLowerCase();
+          return lower.startsWith(".") || lower.startsWith("~$") || lower === "desktop.ini" || lower === "thumbs.db";
+        };
+        const validExtFiles = allFiles.filter(file => !isSystemOrHidden(file.name) && /\.(xlsx|xlsm|xls|csv)$/i.test(file.name));
+        const ignoredExamples = validExtFiles.filter(file => superClean(file.name).startsWith("ejemplo"));
+        state.files = validExtFiles.filter(file => !superClean(file.name).startsWith("ejemplo"));
+        const ignoredOtherFiles = allFiles.length - state.files.length - ignoredExamples.length;
+        const folder = allFiles[0]?.webkitRelativePath?.split("/")[0] || "carpeta seleccionada";
+        ui.fileInfo.classList.remove("hidden");
+        ui.fileInfo.textContent = `${folder}: ${state.files.length} archivo(s) de reporte detectado(s)${ignoredExamples.length ? `; ${ignoredExamples.length} Ejemplo ignorado(s)` : ""}${ignoredOtherFiles ? `; ${ignoredOtherFiles} archivo(s) oculto/sistema ignorado(s)` : ""}.`;
+        ui.run.disabled = state.files.length < 4;
+        if (state.files.length >= 4) {
+          setPill("neutral", `${state.files.length} reportes listos`);
+          log(`Carpeta confirmada: ${folder}. Archivos listos: ${state.files.map(f => f.name).join(", ")}.`);
+        } else {
+          setPill("bad", "Faltan reportes");
+          log(`Se requieren al menos los 4 reportes y se encontraron ${state.files.length}.`);
+        }
+      });
+      ui.run.addEventListener("click", () => process().catch(error => {
+        console.error(error); log("ERROR: " + error.message); setPill("bad", "Error"); setStage(0); ui.run.disabled = false;
+      }));
+      ui.reset.addEventListener("click", () => {
+        ui.file.value = ""; state.files = []; ui.run.disabled = true; ui.log.textContent = ""; ui.fileInfo.textContent = ""; ui.fileInfo.classList.add("hidden");
+        ui.barFill.style.width = "0%"; ui.time.textContent = "";
+        [ui.k_in, ui.k_emp, ui.k_merged, ui.k_out, ui.k_ok, ui.k_errRows].forEach(el => el.textContent = "0");
+        setPill("neutral", "Esperando carpeta"); log("Sistema reiniciado.");
+      });
+      ui.manual.addEventListener("dblclick", () => window.open("outputs/documentacion_funcional_20260907/Especificacion_funcional_entradas_y_salida_Digicard.docx", "_blank"));
+    })();
+  </script>
+
+  <script>
+    /* Sincronización visual no invasiva del rail de 4 pasos */
+    (() => {
+      const stepCards = [...document.querySelectorAll("#processRail .step-card")];
+      const pillText = document.getElementById("pillText");
+      const barFill = document.getElementById("barFill");
+      if (!stepCards.length || !pillText || !barFill) return;
+
+      const setSteps = (states) => {
+        stepCards.forEach((card, idx) => {
+          const state = states[idx] || "pending";
+          card.dataset.state = state;
+          const badge = card.querySelector(".step-badge");
+          if (badge) {
+            badge.textContent = state === "done" ? "✓" : `0${idx + 1}`;
+          }
+        });
+      };
+
+      const syncStepper = () => {
+        const status = (pillText.textContent || "").trim().toLowerCase();
+        const pct = parseFloat(barFill.style.width) || 0;
+
+        if (status === "terminado" || pct >= 100) {
+          setSteps(["done", "done", "done", "done"]);
+        } else if (pct >= 90) {
+          setSteps(["done", "done", "done", "active"]);
+        } else if (pct >= 35) {
+          setSteps(["done", "done", "active", "pending"]);
+        } else if (pct > 0 || status === "procesando") {
+          setSteps(["done", "active", "pending", "pending"]);
+        } else if (status.includes("reportes listos") || status === "4 reportes cargados") {
+          setSteps(["done", "active", "pending", "pending"]);
+        } else {
+          setSteps(["active", "pending", "pending", "pending"]);
+        }
+      };
+
+      const observer = new MutationObserver(syncStepper);
+      observer.observe(pillText, { childList: true, characterData: true, subtree: true });
+      observer.observe(barFill, { attributes: true, attributeFilter: ["style"] });
+      syncStepper();
+    })();
+  </script>
+</body>
+</html>
