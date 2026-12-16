@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manual de uso | Consolidador Reportes de Tiempos</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; color: #f8f7ff; background: #100c15; }
+      main { width: min(980px, calc(100% - 40px)); margin: 0 auto; padding: 42px 0 64px; }
+      .eyebrow { color: #77d7f4; font: 700 13px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
+      h1 { margin: 12px 0 10px; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; }
+      h2 { margin: 0 0 14px; font-size: 1.35rem; }
+      p, li { color: #d8d0df; line-height: 1.65; }
+      .lead { color: #b9afc6; font-size: 1.1rem; }
+      .toc, section { margin-top: 24px; padding: 24px; border: 1px solid #30283a; border-radius: 18px; background: #19141e; }
+      .toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 24px; }
+      a { color: #77d7f4; }
+      ol, ul { margin: 0; padding-left: 24px; }
+      li + li { margin-top: 5px; }
+      code { padding: 2px 5px; border-radius: 5px; color: #ffd18a; background: #251d2d; }
+      .note, .warning { padding: 12px 14px; border-radius: 10px; }
+      .note { color: #c9f0ff; background: #102735; border-left: 3px solid #35d4ff; }
+      .warning { color: #ffd18a; background: #302116; border-left: 3px solid #f59e0b; }
+      table { width: 100%; border-collapse: collapse; margin-top: 12px; color: #d8d0df; font-size: .94rem; }
+      th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #30283a; }
+      th { color: #77d7f4; font-weight: 700; }
+      .back { display: inline-block; margin-top: 28px; color: #fff; text-decoration: none; font-weight: 700; }
+      @media (max-width: 640px) { main { width: min(100% - 24px, 980px); padding-top: 26px; } section, .toc { padding: 18px; } table { display: block; overflow-x: auto; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">Biogénesis Bagó · Time Tracking · Motor V14.2</div>
+      <h1>Manual de uso</h1>
+      <p class="lead">Consolidador Reportes de Tiempos · Digicard Sync</p>
+      <p>Esta herramienta lee cuatro reportes de tiempos, cruza la información por empleado y fecha, identifica inconsistencias y genera un parte diario en Excel. Todo el procesamiento se realiza en el navegador y los archivos no se envían a Internet.</p>
+
+      <nav class="toc" aria-label="Contenido">
+        <a href="#antes">Antes de empezar</a>
+        <a href="#seleccionar">1. Seleccionar la carpeta</a>
+        <a href="#validar">2. Validar la carga</a>
+        <a href="#procesar">3. Procesar y consolidar</a>
+        <a href="#leer">4. Leer las métricas</a>
+        <a href="#resultado">5. Revisar el Excel</a>
+        <a href="#alertas">6. Resolver alertas</a>
+        <a href="#reiniciar">7. Reiniciar o volver a procesar</a>
+      </nav>
+
+      <section id="antes">
+        <h2>Antes de empezar</h2>
+        <p>Prepará una carpeta con una exportación de cada uno de estos cuatro reportes:</p>
+        <table>
+          <thead><tr><th>Reporte</th><th>Información que aporta</th><th>Columnas principales esperadas</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Tiempo de Empleado</strong></td><td>Tipos de tiempo, períodos, puesto y datos de supervisión.</td><td>ID de usuario, Tipo de Tiempo, Fecha Inicio, Fecha Fin.</td></tr>
+            <tr><td><strong>Colector de Tiempo</strong></td><td>Registro diario asociado al empleado.</td><td>ID de usuario, Tipo de Colector, Fecha, Mes y Año.</td></tr>
+            <tr><td><strong>Horario de Trabajo Planificado</strong></td><td>Horario previsto y días francos.</td><td>ID de Usuario, Horario de Trabajo, Fecha, Hora Inicio, Hora Fin.</td></tr>
+            <tr><td><strong>Eventos de Tiempo</strong></td><td>Entradas, salidas y eventos de trabajo remoto.</td><td>ID Usuario, Tipo de Evento, Fecha y Hora (24Hrs) o Hora (AM/PM).</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Formatos aceptados: <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code> y <code>.csv</code>. Los archivos que empiezan con <code>Ejemplo</code>, los ocultos y los archivos del sistema se ignoran automáticamente.</p>
+      </section>
+
+      <section id="seleccionar">
+        <h2>1. Seleccionar la carpeta de reportes</h2>
+        <ol>
+          <li>En la pantalla principal, hacé clic en <strong>Seleccioná la carpeta de reportes</strong>.</li>
+          <li>Elegí la carpeta que contiene los cuatro archivos exportados.</li>
+          <li>Si Chrome muestra una confirmación, pulsá <strong>Subir</strong>.</li>
+          <li>Esperá a que la aplicación muestre la cantidad de archivos detectados.</li>
+        </ol>
+        <p>La aplicación reconoce cada reporte por sus encabezados, no por un nombre de archivo específico. Los archivos pueden tener nombres diferentes siempre que conserven la estructura de columnas.</p>
+        <p class="warning">El botón <strong>Procesar carpeta</strong> se habilita cuando se detectan al menos cuatro archivos válidos. Esto no reemplaza la validación: al procesar, la aplicación debe reconocer exactamente un archivo de cada tipo.</p>
+      </section>
+
+      <section id="validar">
+        <h2>2. Validar la carga</h2>
+        <p>Antes de procesar, verificá:</p>
+        <ul>
+          <li>Que el mensaje de estado indique que los reportes están listos.</li>
+          <li>Que la carpeta contenga los cuatro tipos requeridos.</li>
+          <li>Que no se haya elegido una exportación incompleta o limitada.</li>
+        </ul>
+        <p>El sistema ignora archivos desconocidos y lo informa en la bitácora. Si falta un reporte, si hay dos archivos del mismo tipo o si una fecha/hora no tiene formato válido, el proceso se detiene y muestra el motivo.</p>
+      </section>
+
+      <section id="procesar">
+        <h2>3. Procesar y consolidar</h2>
+        <ol>
+          <li>Hacé clic en <strong>Procesar carpeta</strong>.</li>
+          <li>La aplicación lee los archivos localmente y detecta el período a partir de las fechas válidas encontradas.</li>
+          <li>Los registros se cruzan por <strong>legajo/ID de empleado + fecha</strong>.</li>
+          <li>Se incorporan los horarios planificados, colectores, tiempos de empleado y eventos aceptados.</li>
+          <li>Se corrigen automáticamente ciertos turnos nocturnos: una entrada de un día y una salida del día siguiente se unen cuando forman un turno de hasta 20 horas.</li>
+          <li>Al finalizar, se descarga un archivo con nombre similar a <code>Parte_Diario_Digicard_YYYY-MM_DD-MM-AAAA_HH-MM.xlsx</code>.</li>
+        </ol>
+        <p>El procesamiento reconoce automáticamente eventos de entrada, salida, inicio/fin de trabajo remoto y eventos manuales. Los eventos con estado de validación no aceptado se descartan y quedan informados como alerta.</p>
+      </section>
+
+      <section id="leer">
+        <h2>4. Leer las métricas de la pantalla</h2>
+        <table>
+          <thead><tr><th>Métrica</th><th>Qué significa</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Filas entrada</strong></td><td>Total de filas útiles leídas en los cuatro archivos.</td></tr>
+            <tr><td><strong>Empleados</strong></td><td>Cantidad de empleados incluidos en el resultado final.</td></tr>
+            <tr><td><strong>Fix noche</strong></td><td>Cantidad de salidas del día siguiente asociadas a un turno nocturno anterior.</td></tr>
+            <tr><td><strong>Total final</strong></td><td>Cantidad de filas generadas en la hoja Consolidado.</td></tr>
+            <tr><td><strong>Registros</strong></td><td>Filas cuya novedad corresponde a un registro de fichada, incluida la variante manual.</td></tr>
+            <tr><td><strong>Alertas</strong></td><td>Filas que requieren revisión y tienen un caso detallado vinculado.</td></tr>
+          </tbody>
+        </table>
+        <p>La bitácora inferior muestra el archivo reconocido, las filas leídas, el período detectado, los descartes y el nombre del archivo generado.</p>
+      </section>
+
+      <section id="resultado">
+        <h2>5. Revisar el archivo Excel</h2>
+        <p>El archivo generado contiene tres hojas:</p>
+        <ol>
+          <li><strong>Consolidado:</strong> resultado principal con 14 columnas: sector, planta, novedad, fecha, empleado, legajo, entrada, salida, control, cargo, horario de trabajo, turnista/horario central, supervisor y controlable/no controlable.</li>
+          <li><strong>Métricas:</strong> período procesado, archivos de origen, filas, empleados, rangos de fechas, registros, alertas, casos, eventos no aceptados y correcciones nocturnas.</li>
+          <li><strong>Casos con problemas:</strong> detalle de cada alerta, motivo, fecha, empleado, legajo, novedad, origen y valor observado.</li>
+        </ol>
+        <p>La columna <strong>Control</strong> de Consolidado contiene un hipervínculo cuando hay una alerta. Ese enlace lleva directamente al caso correspondiente en <strong>Casos con problemas</strong>. Desde allí, el enlace de la primera columna permite volver a la fila de Consolidado.</p>
+      </section>
+
+      <section id="alertas">
+        <h2>6. Interpretar y resolver alertas</h2>
+        <p>Una fila puede quedar marcada como <strong>Alerta</strong> por alguno de estos motivos:</p>
+        <ul>
+          <li>No existe horario planificado para el empleado y la fecha.</li>
+          <li>Faltan datos de identificación o puesto: sector, planta, empleado, cargo, horario, turnista, supervisor o control.</li>
+          <li>Falta una entrada o una salida válida cuando la novedad requiere fichadas.</li>
+          <li>Se descartaron eventos cuyo estado de validación no fue aceptado.</li>
+        </ul>
+        <p>La alerta no impide la generación del Excel. Abrí el caso vinculado, revisá el reporte de origen y corregí el dato en la fuente o en el proceso operativo según corresponda. Después, volvé a exportar los reportes y ejecutá una nueva consolidación.</p>
+      </section>
+
+      <section id="reiniciar">
+        <h2>7. Reiniciar o volver a procesar</h2>
+        <ol>
+          <li>Hacé clic en el botón con el ícono de flecha circular, junto a <strong>Procesar carpeta</strong>.</li>
+          <li>Se limpian los archivos seleccionados, las métricas, la bitácora, el progreso y el período mostrado.</li>
+          <li>Seleccioná nuevamente la carpeta correcta y repetí el proceso.</li>
+        </ol>
+        <p>Si seleccionaste una carpeta equivocada o corregiste archivos de origen, reiniciá antes de volver a cargarla.</p>
+      </section>
+
+      <section>
+        <h2>Problemas frecuentes</h2>
+        <table>
+          <thead><tr><th>Mensaje o situación</th><th>Qué hacer</th></tr></thead>
+          <tbody>
+            <tr><td>“Faltan reportes”</td><td>Confirmá que estén los cuatro tipos y que sus encabezados no hayan sido modificados.</td></tr>
+            <tr><td>“Hay más de un archivo reconocido…”</td><td>Dejá una sola exportación de cada tipo en la carpeta o mové las copias a otra carpeta.</td></tr>
+            <tr><td>Formato de fecha/hora inválido</td><td>Corregí la columna indicada en el archivo de origen y volvé a exportar.</td></tr>
+            <tr><td>Se detectan menos de 4 archivos</td><td>Usá formatos XLSX, XLSM, XLS o CSV y verificá que el archivo no empiece con “Ejemplo”.</td></tr>
+            <tr><td>Un reporte tiene exactamente 500 filas</td><td>Revisá si la exportación de origen quedó limitada a 500 registros.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <a class="back" href="./index.html">← Volver al consolidador</a>
+    </main>
+  </body>
+</html>
